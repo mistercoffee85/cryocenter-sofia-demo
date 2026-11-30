@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sofia Demo</title>
+<style>
+  :root { --bg:#f4f7fa; --card:#fff; --ink:#14263a; --mut:#5a6b7c; --acc:#0b6fa4; --acc2:#084d73; --ok:#1d8a4e; --err:#b3261e; --line:#dbe3ea; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1a26; --card:#162636; --ink:#e8eef4; --mut:#9db0c1; --acc:#3aa0d8; --acc2:#2a7fb1; --line:#27415a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:24px 16px 48px; }
+  .langs { display:flex; gap:8px; justify-content:flex-end; margin-bottom:12px; }
+  .langs button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:6px 12px; cursor:pointer; font:inherit; }
+  .langs button[aria-pressed="true"] { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px 22px; text-align:center; }
+  h1 { font-size:1.5rem; margin:0 0 6px; }
+  p.sub { color:var(--mut); margin:0 0 22px; }
+  #call { width:132px; height:132px; border-radius:50%; border:0; background:var(--acc); color:#fff; font:600 1rem inherit; cursor:pointer; box-shadow:0 6px 20px rgba(11,111,164,.35); transition:transform .15s, background .2s; }
+  #call:hover { background:var(--acc2); }
+  #call:active { transform:scale(.96); }
+  #call.live { background:var(--err); box-shadow:0 6px 20px rgba(179,38,30,.35); }
+  #call.speaking { animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { transform:scale(1.06); } }
+  #status { margin:18px 0 0; min-height:1.5em; color:var(--mut); }
+  #status.err { color:var(--err); }
+  #log { margin-top:18px; text-align:left; max-height:240px; overflow:auto; font-size:.95rem; }
+  #log div { padding:6px 10px; border-radius:10px; margin:6px 0; }
+  #log .you { background:rgba(11,111,164,.1); }
+  #log .sofia { background:rgba(29,138,78,.1); }
+  .tips { margin-top:22px; text-align:left; color:var(--mut); font-size:.92rem; }
+  .tips li { margin:4px 0; }
+  .note { margin-top:20px; color:var(--mut); font-size:.82rem; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="langs" role="group" aria-label="Language">
+    <button data-l="de" aria-pressed="true">DE</button>
+    <button data-l="fr" aria-pressed="false">FR</button>
+    <button data-l="en" aria-pressed="false">EN</button>
+  </div>
+  <div class="card">
+    <h1 id="t-title"></h1>
+    <p class="sub" id="t-sub"></p>
+    <button id="call" type="button"></button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="log" aria-live="polite"></div>
+    <ul class="tips" id="t-tips"></ul>
+  </div>
+  <p class="note" id="t-note"></p>
+</main>
+
+<script type="module">
+import Vapi from "https://esm.sh/@vapi-ai/web@3.1.1";
+
+// --- Konfiguration -------------------------------------------------
+const PUBLIC_KEY = "2595fe47-b548-4749-90bc-0e70d6925f56";
+const SQUAD_ID   = "497093d9-3dc1-43eb-90eb-3eae8db24752";
+const MAX_SECONDS = 300; // Demo-Gespraech wird nach 5 Minuten beendet
+// --------------------------------------------------------------------
+
+const T = {
+  de: { title:"Sofia, die digitale Telefonassistentin", sub:"Demo für das CryoCenter Basel. Sprechen Sie direkt mit Sofia.",
+        start:"Gespräch starten", stop:"Auflegen", connecting:"Verbinde …", live:"Sofia hört zu. Sie können sprechen.",
+        ended:"Gespräch beendet.", mic:"Bitte erlauben Sie den Zugriff auf das Mikrofon.", fail:"Verbindung fehlgeschlagen. Bitte später erneut versuchen.",
+        notconf:"Demo ist noch nicht eingerichtet.", you:"Sie", sofia:"Sofia", limit:"Demo-Limit erreicht, Gespräch beendet.",
+        tips:["Fragen Sie nach Angeboten, Preisen oder Öffnungszeiten.","Nennen Sie einen Terminwunsch, Sofia nimmt ihn auf.","Sagen Sie „English“ oder „français“, um die Sprache zu wechseln."],
+        note:"Sofia ist eine digitale Assistentin (KI). Das Gespräch wird zur Verarbeitung an Dienstleister übertragen. Demo mit Angaben der öffentlichen Website." },
+  fr: { title:"Sofia, l'assistante téléphonique numérique", sub:"Démo pour le CryoCenter Basel. Parlez directement avec Sofia.",
+        start:"Démarrer l'appel", stop:"Raccrocher", connecting:"Connexion …", live:"Sofia vous écoute. Vous pouvez parler.",
+        ended:"Appel terminé.", mic:"Veuillez autoriser l'accès au microphone.", fail:"La connexion a échoué. Veuillez réessayer plus tard.",
+        notconf:"La démo n'est pas encore configurée.", you:"Vous", sofia:"Sofia", limit:"Limite de la démo atteinte, appel terminé.",
+        tips:["Demandez les offres, les prix ou les horaires.","Indiquez un souhait de rendez-vous, Sofia le note.","Dites « Deutsch » ou « English » pour changer de langue."],
+        note:"Sofia est une assistante numérique (IA). L'appel est transmis à des prestataires pour traitement. Démo basée sur le site public." },
+  en: { title:"Sofia, the digital phone assistant", sub:"Demo for CryoCenter Basel. Talk to Sofia directly.",
+        start:"Start call", stop:"Hang up", connecting:"Connecting …", live:"Sofia is listening. You can speak.",
+        ended:"Call ended.", mic:"Please allow access to the microphone.", fail:"Connection failed. Please try again later.",
+        notconf:"The demo is not set up yet.", you:"You", sofia:"Sofia", limit:"Demo limit reached, call ended.",
+        tips:["Ask about services, prices or opening hours.","Give an appointment wish, Sofia will note it.","Say “Deutsch” or “français” to switch language."],
+        note:"Sofia is a digital assistant (AI). The call is transmitted to service providers for processing. Demo based on the public website." }
+};
+
+const $ = id => document.getElementById(id);
+let lang = (navigator.language || "de").slice(0,2); if (!T[lang]) lang = "de";
+let state = "idle", vapi = null, timer = null;
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("t-title").textContent = t.title; $("t-sub").textContent = t.sub; $("t-note").textContent = t.note;
+  $("t-tips").innerHTML = ""; t.tips.forEach(x => { const li = document.createElement("li"); li.textContent = x; $("t-tips").appendChild(li); });
+  $("call").textContent = state === "idle" ? t.start : state === "connecting" ? t.connecting : t.stop;
+  document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
+}
+function setStatus(msg, err=false) { $("status").textContent = msg; $("status").className = err ? "err" : ""; }
+function addLine(who, text) {
+  const d = document.createElement("div"); d.className = who === "you" ? "you" : "sofia";
+  const b = document.createElement("strong"); b.textContent = T[lang][who] + ": "; d.appendChild(b);
+  d.appendChild(document.createTextNode(text)); $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+function reset(msg, err=false) {
+  state = "idle"; clearTimeout(timer); $("call").classList.remove("live","speaking"); render(); setStatus(msg, err);
+}
+
+async function startCall() {
+  const t = T[lang];
+  if (PUBLIC_KEY.startsWith("HIER")) { setStatus(t.notconf, true); return; }
+  state = "connecting"; $("log").innerHTML = ""; render(); setStatus("");
+  try {
+    await navigator.mediaDevices.getUserMedia({ audio:true }).then(s => s.getTracks().forEach(x => x.stop()));
+  } catch { reset(t.mic, true); return; }
+  vapi = new Vapi(PUBLIC_KEY);
+  vapi.on("call-start", () => { state = "live"; $("call").classList.add("live"); render(); setStatus(T[lang].live);
+    timer = setTimeout(() => { vapi.stop(); setStatus(T[lang].limit); }, MAX_SECONDS * 1000); });
+  vapi.on("call-end", () => reset(T[lang].ended));
+  vapi.on("speech-start", () => $("call").classList.add("speaking"));
+  vapi.on("speech-end", () => $("call").classList.remove("speaking"));
+  vapi.on("message", m => { if (m.type === "transcript" && m.transcriptType === "final") addLine(m.role === "user" ? "you" : "sofia", m.transcript); });
+  vapi.on("error", e => { console.error(e); reset(T[lang].fail, true); });
+  try { await vapi.start(undefined, undefined, SQUAD_ID); }
+  catch (e) { console.error(e); reset(T[lang].fail, true); }
+}
+$("call").addEventListener("click", () => { if (state === "idle") startCall(); else if (vapi) vapi.stop(); });
+document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.l; render(); }));
+render();
+</script>
+</body>
+</html>
