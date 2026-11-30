@@ -57,7 +57,7 @@ import Vapi from "https://esm.sh/@vapi-ai/web@3.1.1";
 
 // --- Konfiguration -------------------------------------------------
 const PUBLIC_KEY = "81ca53e6-7026-407a-b22c-ba884095d69e";
-const SQUAD_ID   = "497093d9-3dc1-43eb-90eb-3eae8db24752";
+const ASSISTANTS = { de:"5e4d2a00-7a8e-4192-80f1-dce91ceedd52", fr:"7476582e-8f7c-417e-b343-2d74b3ec700c", en:"dac264d2-e8ad-4cef-a9ce-78edbb194b57" };
 const MAX_SECONDS = 300; // Demo-Gespraech wird nach 5 Minuten beendet
 // --------------------------------------------------------------------
 
@@ -66,19 +66,19 @@ const T = {
         start:"Gespräch starten", stop:"Auflegen", connecting:"Verbinde …", live:"Sofia hört zu. Sie können sprechen.",
         ended:"Gespräch beendet.", mic:"Bitte erlauben Sie den Zugriff auf das Mikrofon.", fail:"Verbindung fehlgeschlagen. Bitte später erneut versuchen.",
         notconf:"Demo ist noch nicht eingerichtet.", you:"Sie", sofia:"Sofia", limit:"Demo-Limit erreicht, Gespräch beendet.",
-        tips:["Fragen Sie nach Angeboten, Preisen oder Öffnungszeiten.","Nennen Sie einen Terminwunsch, Sofia nimmt ihn auf.","Sagen Sie „English“ oder „français“, um die Sprache zu wechseln."],
+        tips:["Fragen Sie nach Angeboten, Preisen oder Öffnungszeiten.","Nennen Sie einen Terminwunsch, Sofia nimmt ihn auf.","Für eine andere Sprache oben DE, FR oder EN wählen und ein neues Gespräch starten."],
         note:"Sofia ist eine digitale Assistentin (KI). Das Gespräch wird zur Verarbeitung an Dienstleister übertragen. Demo mit Angaben der öffentlichen Website." },
   fr: { title:"Sofia, l'assistante téléphonique numérique", sub:"Démo pour le CryoCenter Basel. Parlez directement avec Sofia.",
         start:"Démarrer l'appel", stop:"Raccrocher", connecting:"Connexion …", live:"Sofia vous écoute. Vous pouvez parler.",
         ended:"Appel terminé.", mic:"Veuillez autoriser l'accès au microphone.", fail:"La connexion a échoué. Veuillez réessayer plus tard.",
         notconf:"La démo n'est pas encore configurée.", you:"Vous", sofia:"Sofia", limit:"Limite de la démo atteinte, appel terminé.",
-        tips:["Demandez les offres, les prix ou les horaires.","Indiquez un souhait de rendez-vous, Sofia le note.","Dites « Deutsch » ou « English » pour changer de langue."],
+        tips:["Demandez les offres, les prix ou les horaires.","Indiquez un souhait de rendez-vous, Sofia le note.","Pour une autre langue, choisissez DE, FR ou EN en haut et lancez un nouvel appel."],
         note:"Sofia est une assistante numérique (IA). L'appel est transmis à des prestataires pour traitement. Démo basée sur le site public." },
   en: { title:"Sofia, the digital phone assistant", sub:"Demo for CryoCenter Basel. Talk to Sofia directly.",
         start:"Start call", stop:"Hang up", connecting:"Connecting …", live:"Sofia is listening. You can speak.",
         ended:"Call ended.", mic:"Please allow access to the microphone.", fail:"Connection failed. Please try again later.",
         notconf:"The demo is not set up yet.", you:"You", sofia:"Sofia", limit:"Demo limit reached, call ended.",
-        tips:["Ask about services, prices or opening hours.","Give an appointment wish, Sofia will note it.","Say “Deutsch” or “français” to switch language."],
+        tips:["Ask about services, prices or opening hours.","Give an appointment wish, Sofia will note it.","For another language, choose DE, FR or EN above and start a new call."],
         note:"Sofia is a digital assistant (AI). The call is transmitted to service providers for processing. Demo based on the public website." }
 };
 
@@ -119,11 +119,11 @@ async function startCall() {
   vapi.on("speech-end", () => $("call").classList.remove("speaking"));
   vapi.on("message", m => { if (m.type === "transcript" && m.transcriptType === "final") addLine(m.role === "user" ? "you" : "sofia", m.transcript); });
   vapi.on("error", e => { console.error(e); reset(T[lang].fail, true); });
-  try { await vapi.start(undefined, undefined, SQUAD_ID); }
+  try { await vapi.start(ASSISTANTS[lang]); }
   catch (e) { console.error(e); reset(T[lang].fail, true); }
 }
 $("call").addEventListener("click", () => { if (state === "idle") startCall(); else if (vapi) vapi.stop(); });
-document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => { lang = b.dataset.l; render(); }));
+document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => { if (state !== "idle") return; lang = b.dataset.l; render(); }));
 render();
 </script>
 </body>
