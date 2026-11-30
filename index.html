@@ -100,6 +100,7 @@ function addLine(who, text) {
   const b = document.createElement("strong"); b.textContent = T[lang][who] + ": "; d.appendChild(b);
   d.appendChild(document.createTextNode(text)); $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
 }
+function detail(e) { try { const m = (e && (e.errorMsg || e.message || (e.error && (e.error.message || (e.error.error && e.error.error.message) || JSON.stringify(e.error))) || e.type)) || ""; return String(m).slice(0, 140); } catch { return ""; } }
 function reset(msg, err=false) {
   state = "idle"; clearTimeout(timer); $("call").classList.remove("live","speaking"); render(); setStatus(msg, err);
 }
@@ -118,9 +119,9 @@ async function startCall() {
   vapi.on("speech-start", () => $("call").classList.add("speaking"));
   vapi.on("speech-end", () => $("call").classList.remove("speaking"));
   vapi.on("message", m => { if (m.type === "transcript" && m.transcriptType === "final") addLine(m.role === "user" ? "you" : "sofia", m.transcript); });
-  vapi.on("error", e => { console.error(e); reset(T[lang].fail, true); });
+  vapi.on("error", e => { console.error(e); reset(T[lang].fail + (detail(e) ? " [" + detail(e) + "]" : ""), true); });
   try { await vapi.start(ASSISTANTS[lang]); }
-  catch (e) { console.error(e); reset(T[lang].fail, true); }
+  catch (e) { console.error(e); reset(T[lang].fail + (detail(e) ? " [" + detail(e) + "]" : ""), true); }
 }
 $("call").addEventListener("click", () => { if (state === "idle") startCall(); else if (vapi) vapi.stop(); });
 document.querySelectorAll(".langs button").forEach(b => b.addEventListener("click", () => { if (state !== "idle") return; lang = b.dataset.l; render(); }));
